@@ -10,8 +10,8 @@ final class PaymentServiceTest extends TestCase
 
     protected function setUp(): void
     {
-        $baseUrl = getenv('PAYCHANGU_API_URL') ?: 'http://localhost:8000';
-        $client = new Client('DUMMY_API_KEY', $baseUrl);
+        $baseUrl = getenv('PAYCHANGU_API_URL') ?: 'https://api.paychangu.com';
+        $client = new Client(getenv('PAYCHANGU_API_KEY') ?: 'DUMMY_API_KEY', $baseUrl);
         $this->service = new PaymentService($client);
     }
 
