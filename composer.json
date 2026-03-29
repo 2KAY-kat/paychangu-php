@@ -1,0 +1,11 @@
+{
+    "name": "paychangu/paychangu-php",
+    "description": "A PHP SDK for integrating with the PayChangu payment gateway.",
+    "type": "library",
+    "autoload": {
+        "psr-4": {
+            "PayChangu\\": "src/"
+        }
+    },
+    "require": {}
+}
