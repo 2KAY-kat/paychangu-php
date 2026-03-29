@@ -2,15 +2,27 @@
 namespace PayChangu;
 
 class Client {
-    private $apiKey;
-    private $baseUrl;
-    
-    public function __construct($apiKey, $baseUrl = "https://api.paychangu.com") {
+    private string $apiKey;
+    private string $baseUrl;
+
+    public function __construct(?string $apiKey = null, ?string $baseUrl = null)
+    {
+        $apiKey = $apiKey ?: getenv('PAYCHANGU_API_KEY') ?: getenv('DUMMY_API_KEY');
+        if (!$apiKey) {
+            throw new \InvalidArgumentException('PayChangu API key is required (set PAYCHANGU_API_KEY).');
+        }
+
         $this->apiKey = $apiKey;
-        $this->baseUrl = $baseUrl;
+
+        $this->baseUrl = $baseUrl
+            ?: getenv('PAYCHANGU_API_URL')
+            ?: 'https://api.sandbox.paychangu.com';
+
+        $this->baseUrl = rtrim($this->baseUrl, '/');
     }
 
-    public function request($method, $endpoint, $data = []) {
+    public function request(string $method, string $endpoint, array $data = []): array
+    {
         $ch = curl_init();
 
         $url = $this->baseUrl . $endpoint;
