@@ -15,6 +15,6 @@ class PaymentService {
     }
 
     public function verifyPayment($reference) {
-        return $this->client->request("GET", "/payments/verify" . $reference);
+        return $this->client->request("GET", "/payments/verify/" . $reference);
     }
 }
