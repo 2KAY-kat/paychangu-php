@@ -12,6 +12,21 @@ class PaymentService
         $this->client = $client;
     }
 
+    private function tryMultipleEndpoints(string $method, array $paths, array $data = []): array
+    {
+        $lastException = null;
+
+        foreach ($paths as $path) {
+            try {
+                return $this->client->request($method, $path, $data);
+            } catch (\Exception $e) {
+                $lastException = $e;
+            }
+        }
+
+        throw $lastException ?: new \Exception('No valid payment endpoint found.');
+    }
+
     public function initializePayment(array $data): array
     {
         $required = ['tx_ref', 'amount', 'currency', 'callback_url', 'return_url', 'customer'];
@@ -22,7 +37,11 @@ class PaymentService
             }
         }
 
-        return $this->client->request('POST', '/payments', $data);
+        return $this->tryMultipleEndpoints('POST', [
+            '/v1/payments',
+            '/payment',
+            '/payments',
+        ], $data);
     }
 
     public function verifyPayment(string $reference): array
@@ -31,6 +50,12 @@ class PaymentService
             throw new \InvalidArgumentException('Payment reference is required for verification.');
         }
 
-        return $this->client->request('GET', '/payments/verify/' . rawurlencode($reference));
+        $reference = rawurlencode($reference);
+
+        return $this->tryMultipleEndpoints('GET', [
+            '/v1/payments/verify/' . $reference,
+            '/verify-payment/' . $reference,
+            '/payments/verify/' . $reference,
+        ]);
     }
 }

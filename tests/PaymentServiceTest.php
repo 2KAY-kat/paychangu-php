@@ -10,6 +10,10 @@ final class PaymentServiceTest extends TestCase
 
     protected function setUp(): void
     {
+        // Ensure test mode SSL behavior in unit tests for local CA situations.
+        putenv('PAYCHANGU_SKIP_SSL_VERIFY=true');
+        $_ENV['PAYCHANGU_SKIP_SSL_VERIFY'] = 'true';
+
         $baseUrl = getenv('PAYCHANGU_API_URL') ?: 'https://api.paychangu.com';
         $client = new Client(getenv('PAYCHANGU_API_KEY') ?: 'DUMMY_API_KEY', $baseUrl);
         $this->service = new PaymentService($client);
