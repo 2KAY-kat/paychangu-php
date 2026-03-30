@@ -81,17 +81,22 @@ class Client {
         }
 
         if ($statusCode < 200 || $statusCode >= 300) {
-            throw new \Exception("HTTP error {$statusCode}: " . ($response ?: 'Empty response'));
+            $message = "HTTP error {$statusCode}: " . ($response ?: 'Empty response');
+
+            throw new \PayChangu\Exceptions\ApiException($message, (int) $statusCode);
         }
 
         $decoded = json_decode($response, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            throw new \Exception("JSON decode error: " . json_last_error_msg() . " (response: " . substr($response, 0, 500) . ")");
+            throw new \PayChangu\Exceptions\ApiException(
+                "JSON decode error: " . json_last_error_msg() . " (response: " . substr($response, 0, 500) . ")",
+                $statusCode
+            );
         }
 
         if (!is_array($decoded)) {
-            throw new \Exception('PayChangu response is not an array.');
+            throw new \PayChangu\Exceptions\ApiException('PayChangu response is not an array.', $statusCode);
         }
 
         return $decoded;

@@ -2,6 +2,7 @@
 namespace PayChangu\Services;
 
 use PayChangu\Client;
+use PayChangu\Exceptions\ApiException;
 
 class PaymentService
 {
@@ -19,6 +20,24 @@ class PaymentService
         foreach ($paths as $path) {
             try {
                 return $this->client->request($method, $path, $data);
+            } catch (ApiException $e) {
+                // For client-side errors on the primary entrypoint, bubble up immediately.
+                if ($path === '/payment' && $e->getCode() >= 400 && $e->getCode() < 500) {
+                    throw $e;
+                }
+
+                // Fallback on not found or method not allowed only.
+                if (in_array($e->getCode(), [404, 405], true)) {
+                    $lastException = $e;
+                    continue;
+                }
+
+                // For other client errors (401, 403, 422), fail early.
+                if ($e->getCode() >= 400 && $e->getCode() < 500) {
+                    throw $e;
+                }
+
+                $lastException = $e;
             } catch (\Exception $e) {
                 $lastException = $e;
             }
@@ -27,21 +46,48 @@ class PaymentService
         throw $lastException ?: new \Exception('No valid payment endpoint found.');
     }
 
-    public function initializePayment(array $data): array
+    /**
+     * Normalizes incoming payment initialization payload to the PayChangu API shape.
+     */
+    private function normalizeInitializeData(array $data): array
     {
-        $required = ['tx_ref', 'amount', 'currency', 'callback_url', 'return_url', 'customer'];
+        $payload = [
+            'tx_ref' => $data['tx_ref'] ?? $data['reference'] ?? null,
+            'amount' => isset($data['amount']) ? (int) $data['amount'] : null,
+            'currency' => $data['currency'] ?? null,
+            'callback_url' => $data['callback_url'] ?? $data['callbackUrl'] ?? null,
+            'return_url' => $data['return_url'] ?? $data['returnUrl'] ?? null,
+            'customer' => $data['customer'] ?? null,
+            'title' => $data['title'] ?? null,
+            'description' => $data['description'] ?? null,
+            'meta' => $data['meta'] ?? null,
+            'uuid' => $data['uuid'] ?? null,
+        ];
 
+        // Convert object enums to primitive values where needed.
+        if (is_object($payload['currency']) && method_exists($payload['currency'], 'value')) {
+            $payload['currency'] = $payload['currency']->value;
+        }
+
+        $required = ['tx_ref', 'amount', 'currency', 'callback_url', 'return_url'];
         foreach ($required as $key) {
-            if (empty($data[$key])) {
+            if (empty($payload[$key])) {
                 throw new \InvalidArgumentException("Payment initialization requires '$key'.");
             }
         }
 
+        return array_filter($payload, static fn ($value) => $value !== null && $value !== '');
+    }
+
+    public function initializePayment(array $data): array
+    {
+        $normalized = $this->normalizeInitializeData($data);
+
         return $this->tryMultipleEndpoints('POST', [
-            '/v1/payments',
             '/payment',
+            '/v1/payments',
             '/payments',
-        ], $data);
+        ], $normalized);
     }
 
     public function verifyPayment(string $reference): array
